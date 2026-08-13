@@ -1,9 +1,14 @@
+import io
 import json
 import os
 from datetime import datetime
 import streamlit as st
 from dotenv import load_dotenv
 from openai import OpenAI
+from reportlab.lib import colors
+from reportlab.lib.pagesizes import letter
+from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 load_dotenv()
 api_key = os.getenv("OPENAI_API_KEY")
@@ -22,6 +27,134 @@ def destekleri_yukle():
 destek_listesi = destekleri_yukle()
 
 
+def pdf_raporu_olustur(
+    secilen_sektor,
+    sirket_yasi,
+    calisan_sayisi,
+    sehir,
+    is_kadin,
+    is_genc,
+    uygun_destekler,
+    ai_sonuclari,
+):
+  buffer = io.BytesIO()
+  doc = SimpleDocTemplate(
+      buffer,
+      pagesize=letter,
+      rightMargin=36,
+      leftMargin=36,
+      topMargin=36,
+      bottomMargin=36,
+  )
+  story = []
+  styles = getSampleStyleSheet()
+
+  title_style = ParagraphStyle(
+      "TitleStyle",
+      parent=styles["Heading1"],
+      fontSize=18,
+      textColor=colors.HexColor("#1E3A8A"),
+      spaceAfter=12,
+  )
+  h2_style = ParagraphStyle(
+      "H2Style",
+      parent=styles["Heading2"],
+      fontSize=13,
+      textColor=colors.HexColor("#1E40AF"),
+      spaceBefore=10,
+      spaceAfter=6,
+  )
+  body_style = ParagraphStyle(
+      "BodyStyle",
+      parent=styles["Normal"],
+      fontSize=10,
+      textColor=colors.HexColor("#1F2937"),
+      spaceAfter=4,
+  )
+
+  story.append(
+      Paragraph("Tesvik ve Destek Eslestirme Raporu", title_style)
+  )
+  story.append(
+      Paragraph(
+          f"Rapor Tarihi: {datetime.now().strftime('%d.%m.%Y')}", body_style
+      )
+  )
+  story.append(Spacer(1, 10))
+
+  story.append(Paragraph("Isletme Profili", h2_style))
+  kadin_txt = "Evet" if is_kadin else "Hayir"
+  genc_txt = "Evet" if is_genc else "Hayir"
+  profil_data = [
+      ["Sektor:", secilen_sektor, "Sirket Yasi:", f"{sirket_yasi} Yil"],
+      ["Calisan Sayisi:", str(calisan_sayisi), "Sehir:", sehir],
+      ["Kadin Girisimci:", kadin_txt, "Genc Girisimci:", genc_txt],
+  ]
+  t_profil = Table(profil_data, colWidths=[100, 150, 100, 150])
+  t_profil.setStyle(
+      TableStyle([
+          ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F3F4F6")),
+          ("TEXTCOLOR", (0, 0), (-1, -1), colors.HexColor("#1F2937")),
+          ("FONTNAME", (0, 0), (-1, -1), "Helvetica-Bold"),
+          ("FONTSIZE", (0, 0), (-1, -1), 9),
+          ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+      ])
+  )
+  story.append(t_profil)
+  story.append(Spacer(1, 15))
+
+  story.append(
+      Paragraph(
+          f"Uygun Bulunan Destek Programlari ({len(uygun_destekler)} Adet)",
+          h2_style,
+      )
+  )
+
+  for d in uygun_destekler:
+    ai_yorum = d["sartlar_summary"]
+    skor_text = "%85"
+    if ai_sonuclari and "analizler" in ai_sonuclari:
+      for item in ai_sonuclari["analizler"]:
+        if item.get("program_id") == d["program_id"]:
+          ai_yorum = item.get("neden_uygun", d["sartlar_summary"])
+          skor_text = f"%{item.get('uygunluk_skoru', 85)}"
+          break
+
+    story.append(
+        Paragraph(f"<b>{d['kurum']} - {d['program_adi']}</b>", body_style)
+    )
+    prog_data = [
+        [
+            "Limit:",
+            d["destek_ust_limiti"],
+            "Hibe:",
+            d["hibe_orani"],
+            "Skor:",
+            skor_text,
+        ],
+    ]
+    t_prog = Table(prog_data, colWidths=[50, 110, 50, 110, 50, 110])
+    t_prog.setStyle(
+        TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#E0E7FF")),
+            ("FONTSIZE", (0, 0), (-1, -1), 8),
+            ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+        ])
+    )
+    story.append(t_prog)
+    story.append(
+        Paragraph(
+            f"<b>AI Notu:</b> {ai_yorum}",
+            ParagraphStyle("Sub", parent=body_style, fontSize=9),
+        )
+    )
+    story.append(Spacer(1, 10))
+
+  doc.build(story)
+  buffer.seek(0)
+  return buffer
+
+
 def yapay_zeka_analizi_yap(
     secilen_sektor,
     sirket_yasi,
@@ -34,8 +167,6 @@ def yapay_zeka_analizi_yap(
     try:
       system_prompt = """
             Sen Türkiye'deki devlet hibe ve teşvik mevzuatında uzman bir iş danışmanısın.
-            Sana filtrelenmiş destekler ve şirket bilgisi verilecek.
-            
             ÇIKTI FORMATI (SADECE GEÇERLİ JSON):
             {
               "analizler": [
@@ -55,7 +186,6 @@ def yapay_zeka_analizi_yap(
             Genç Girişimci mi?: {is_genc}
             Destekler: {json.dumps(filtrelenmis_destekler, ensure_ascii=False)}
             """
-
       response = client.chat.completions.create(
           model="gpt-4o-mini",
           temperature=0.0,
@@ -69,11 +199,9 @@ def yapay_zeka_analizi_yap(
     except Exception:
       pass
 
-  # Simülasyon (Mock) Modu
   mock_analizler = []
   for idx, d in enumerate(filtrelenmis_destekler):
     baz_skor = 85 - (idx * 3)
-
     statu_notu = ""
     if is_kadin and d.get("kadin_girisimci_destegi"):
       baz_skor += 7
@@ -95,7 +223,7 @@ def yapay_zeka_analizi_yap(
   return {"analizler": mock_analizler}
 
 
-# ARAYÜZ MİMARİSİ
+# ARAYÜZ
 st.title("🚀 Teşvik & Destek Eşleştirme Asistanı")
 st.write(
     "Şirket bilgilerinizi girin; algoritma ve yapay zeka ortaklığıyla size en"
@@ -116,7 +244,6 @@ sektor_haritasi = {
 }
 
 col1, col2 = st.columns(2)
-
 with col1:
   secilen_sektor_adi = st.selectbox(
       "Faaliyet Sektörü", list(sektor_haritasi.keys())
@@ -141,27 +268,20 @@ with st_col2:
   is_genc = st.checkbox("🚀 Genç Girişimci (30 Yaş Altı)")
 
 if st.button("🔎 Yapay Zeka İle Analiz Et", type="primary"):
-
-  # HARD-FILTERING (Kesin Kod Filtresi)
   bugun = datetime.now().strftime("%Y-%m-%d")
   uygun_destekler = []
 
   for destek in destek_listesi:
-    # 1. Tarih Filtresi
     if destek["son_basvuru_tarihi"] < bugun:
       continue
-    # 2. Sektör Filtresi
     if secilen_sektor_kodu not in destek["hedef_sektorler"]:
       continue
-    # 3. Yaş Filtresi
     if not (
         destek["min_sirket_yasi"] <= sirket_yasi <= destek["max_sirket_yasi"]
     ):
       continue
-    # 4. Çalışan Sayısı Filtresi
     if not (destek["min_calisan"] <= calisan_sayisi <= destek["max_calisan"]):
       continue
-
     uygun_destekler.append(destek)
 
   st.divider()
@@ -207,3 +327,22 @@ if st.button("🔎 Yapay Zeka İle Analiz Et", type="primary"):
             f"🗓️ Son Başvuru Tarihi: {d['son_basvuru_tarihi']} | 🔄 Veri"
             f" Güncelliği: {d['son_guncelleme_tarihi']}"
         )
+
+    # PDF İNDİRME BUTONU
+    pdf_data = pdf_raporu_olustur(
+        secilen_sektor_adi,
+        sirket_yasi,
+        calisan_sayisi,
+        sehir,
+        is_kadin,
+        is_genc,
+        uygun_destekler,
+        ai_sonuclari,
+    )
+
+    st.download_button(
+        label="📄 Analiz Raporunu PDF Olarak İndir",
+        data=pdf_data,
+        file_name="tesvik_analiz_raporu.pdf",
+        mime="application/pdf",
+    )
