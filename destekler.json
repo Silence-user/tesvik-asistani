@@ -1,0 +1,41 @@
+[
+  {
+    "program_id": "kosgeb_is_gelistirme_2026",
+    "kurum": "KOSGEB",
+    "program_adi": "Girişimci Destek Programı - İş Geliştirme Çağrısı",
+    "hedef_sektorler": ["SEC_IMALAT", "SEC_BILISIM", "SEC_TELEKOM"],
+    "min_sirket_yasi": 0,
+    "max_sirket_yasi": 3,
+    "destek_ust_limiti": "1.500.000 TL",
+    "hibe_orani": "%80",
+    "son_basvuru_tarihi": "2026-12-31",
+    "son_guncelleme_tarihi": "2026-08-01",
+    "sartlar_summary": "Genç veya kadın girişimcilere ek %10 destek verilir. Personel ve makine/teçhizat giderlerini kapsar."
+  },
+  {
+    "program_id": "tubitak_1507_2026",
+    "kurum": "TÜBİTAK",
+    "program_adi": "1507 - KOBİ Ar-Ge Başlangıç Destek Programı",
+    "hedef_sektorler": ["SEC_BILISIM", "SEC_IMALAT", "SEC_BIYOTEK", "SEC_ENERJI"],
+    "min_sirket_yasi": 0,
+    "max_sirket_yasi": 99,
+    "destek_ust_limiti": "2.400.000 TL",
+    "hibe_orani": "%75",
+    "son_basvuru_tarihi": "2026-11-15",
+    "son_guncelleme_tarihi": "2026-08-01",
+    "sartlar_summary": "Yenilikçi Ar-Ge projesi olan tüm KOBİ'ler başvurabilir. İlk 5 proje için geçerlidir."
+  },
+  {
+    "program_id": "ticaret_e_ihracat_2026",
+    "kurum": "Ticaret Bakanlığı",
+    "program_adi": "E-İhracat Destekleri Paket Programı",
+    "hedef_sektorler": ["SEC_PERAKENDE", "SEC_TEKSTIL", "SEC_IMALAT", "SEC_BILISIM"],
+    "min_sirket_yasi": 1,
+    "max_sirket_yasi": 99,
+    "destek_ust_limiti": "3.000.000 TL",
+    "hibe_orani": "%60",
+    "son_basvuru_tarihi": "2027-01-01",
+    "son_guncelleme_tarihi": "2026-08-01",
+    "sartlar_summary": "Yurt dışı pazar yerlerindeki reklam, depolama ve mağaza açılış giderlerini kapsar."
+  }
+]
